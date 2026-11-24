@@ -143,6 +143,29 @@ export function updateAppointmentStatus(
   })
 }
 
+export interface StatsResponse {
+  patients: number;
+  doctors: number;
+  appointments: number;
+}
+
+export interface TriageResponse {
+  priority: 'emergency' | 'opd' | 'routine';
+  suggested_doctor_id?: string | null;
+  notes?: string | null;
+}
+
+export function getStats(): Promise<StatsResponse> {
+  return request<StatsResponse>('/stats', { method: 'GET' })
+}
+
+export function postTriage(symptoms: string): Promise<TriageResponse> {
+  return request<TriageResponse>('/triage', {
+    method: 'POST',
+    body: JSON.stringify({ symptoms }),
+  })
+}
+
 export function getDoctors(): Promise<Doctor[]> {
   return request<Doctor[]>('/doctors', { method: 'GET' })
 }

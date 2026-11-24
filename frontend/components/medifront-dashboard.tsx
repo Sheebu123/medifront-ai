@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react"
 import AppointmentManagement from "@/components/appointments/appointment-management"
 import type { Profile, UserRole } from "@/lib/auth/server"
 import { LogoutButton } from "@/components/auth/logout-button"
+import { getStats, type StatsResponse } from "@/lib/api/fastapi"
+import AiTriagePanel from "@/components/triage/ai-triage-panel"
 import {
   Activity,
   AlertTriangle,
@@ -59,15 +61,6 @@ const navGroups: { label: string; items: { label: ViewKey; icon: IconType }[] }[
   ] },
 ]
 
-const kpis = [
-  { label: "Patients today", value: "1,284", change: "+8.4%", note: "vs yesterday", icon: Users, tone: "blue" },
-  { label: "Checked in", value: "936", change: "73%", note: "of today’s patients", icon: ShieldCheck, tone: "teal" },
-  { label: "Waiting patients", value: "87", change: "Currently", note: "in active queues", icon: Clock3, tone: "amber" },
-  { label: "Average wait time", value: "18 min", change: "−4 min", note: "from yesterday", icon: Activity, tone: "green" },
-  { label: "Appointments today", value: "342", change: "28", note: "upcoming", icon: CalendarDays, tone: "purple" },
-  { label: "Active alerts", value: "3", change: "1 urgent", note: "needs attention", icon: AlertTriangle, tone: "red" },
-]
-
 const queues = [
   { department: "General Medicine", doctor: "Dr. Arjun Mehta", waiting: 21, token: "G-208", eta: "32 min", status: "Busy", progress: 72 },
   { department: "Cardiology", doctor: "Dr. Raj Sharma", waiting: 12, token: "C-104", eta: "24 min", status: "Normal", progress: 48 },
@@ -85,23 +78,96 @@ function PageHeader({ title, eyebrow = "MediCare City Hospital", action }: { tit
 }
 
 function DashboardView({ onNavigate, role }: { onNavigate: (view: ViewKey) => void; role?: UserRole }) {
+  const [stats, setStats] = useState<StatsResponse | null>(null)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState<string | null>(null)
+
+  const fetchStats = () => {
+    setStatsLoading(true)
+    setStatsError(null)
+    getStats()
+      .then((data) => {
+        setStats(data)
+        setStatsLoading(false)
+      })
+      .catch((err) => {
+        console.error("Failed to load dashboard statistics:", err)
+        setStatsError(err instanceof Error ? err.message : "Failed to load live database stats")
+        setStatsLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    fetchStats()
+  }, [])
+
+  const kpis = [
+    {
+      label: "Patients in system",
+      value: statsLoading ? "..." : stats ? stats.patients.toLocaleString() : "—",
+      change: stats ? "Live DB" : statsError ? "Offline" : "Syncing",
+      note: "Registered in Neon DB",
+      icon: Users,
+      tone: "blue",
+    },
+    {
+      label: "Active Doctors",
+      value: statsLoading ? "..." : stats ? stats.doctors.toLocaleString() : "—",
+      change: stats ? "Live DB" : statsError ? "Offline" : "Syncing",
+      note: "Hospital clinical staff",
+      icon: Stethoscope,
+      tone: "teal",
+    },
+    {
+      label: "Total Appointments",
+      value: statsLoading ? "..." : stats ? stats.appointments.toLocaleString() : "—",
+      change: stats ? "Live DB" : statsError ? "Offline" : "Syncing",
+      note: "Scheduled in database",
+      icon: CalendarDays,
+      tone: "purple",
+    },
+    {
+      label: "Waiting patients",
+      value: "87",
+      change: "Simulated",
+      note: "in active queues",
+      icon: Clock3,
+      tone: "amber",
+    },
+    {
+      label: "Average wait time",
+      value: "18 min",
+      change: "Simulated",
+      note: "front desk estimate",
+      icon: Activity,
+      tone: "green",
+    },
+    {
+      label: "Active alerts",
+      value: "3",
+      change: "1 urgent",
+      note: "needs attention",
+      icon: AlertTriangle,
+      tone: "red",
+    },
+  ]
+
   return <>
     <PageHeader title="Hospital Front Desk Dashboard" action={<button className="button button-primary" onClick={() => onNavigate("Patient Check-In")}><ShieldCheck size={16} /> Start check-in</button>} />
     <p className="page-subtitle">Real-time overview of patient reception, appointments, queues and alerts.</p>
     <div style={{ marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", background: "#f0f7fb", border: "1px solid #d4e8f3", color: "#326284", fontSize: "11px", display: "flex", alignItems: "center", gap: "8px" }}><Zap size={14} /><span><strong>Hospital Environment Notice:</strong> Sensor queues and AI vision metrics below display simulated clinic activity. Database appointments and role authorization are fully connected to Neon PostgreSQL.</span></div>
-    <div className="urgent-banner"><div className="urgent-icon"><AlertTriangle size={19} /></div><div><strong>Urgent staff attention required</strong><p>Potential urgent situation detected in Reception Area 02 · requires staff verification</p></div><button className="button button-danger" onClick={() => onNavigate("Alerts")}>Review alert <ArrowRight size={15} /></button></div>
+    {statsError && (
+      <div style={{ marginBottom: "16px", padding: "10px 14px", borderRadius: "8px", background: "#fff5f5", border: "1px solid #ffd4d4", color: "#c83b46", fontSize: "11px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <span>⚠️ <strong>Live Database Stats Notice:</strong> {statsError}</span>
+        <button className="button button-outline" style={{ padding: "3px 8px", fontSize: "10px" }} onClick={fetchStats}>Retry</button>
+      </div>
+    )}
     <div className="kpi-grid">{kpis.map((kpi) => { const Icon = kpi.icon; return <div className="kpi-card" key={kpi.label}><div className={`kpi-icon ${kpi.tone}`}><Icon size={18} /></div><div className="kpi-label">{kpi.label}</div><div className="kpi-value">{kpi.value}</div><div className="kpi-meta"><span className={`kpi-change ${kpi.tone}`}>{kpi.change}</span><span>{kpi.note}</span></div></div> })}</div>
     <div className="content-grid two-col"><section className="panel queue-panel"><div className="panel-heading"><div><h2>Live patient queue</h2><p>Updated just now · 5 departments active</p></div><button className="button button-ghost" onClick={() => onNavigate("Queue Management")}>Manage queue <ArrowRight size={15} /></button></div><div className="queue-list">{queues.map((queue) => <div className="queue-row" key={queue.department}><div className="department-mark">{queue.department.slice(0, 1)}</div><div className="queue-main"><div className="queue-title"><strong>{queue.department}</strong><StatusBadge tone={queue.status === "Priority" ? "red" : queue.status === "Busy" ? "amber" : "green"}>{queue.status}</StatusBadge></div><span>{queue.doctor}</span><div className="queue-progress"><span style={{ width: `${queue.progress}%` }} /></div></div><div className="queue-stat"><strong>{queue.waiting}</strong><span>waiting</span></div><div className="queue-stat hide-mobile"><strong>{queue.token}</strong><span>current token</span></div><div className="queue-stat eta"><strong>{queue.eta}</strong><span>estimated wait</span></div><button className="icon-button" aria-label={`More options for ${queue.department}`}><MoreHorizontal size={17} /></button></div>)}</div></section>
-      <AIReceptionist onNavigate={onNavigate} />
+      <AiTriagePanel onNavigate={onNavigate} />
     </div>
     <AppointmentManagement role={role} />
   </>
-}
-
-function AIReceptionist({ onNavigate }: { onNavigate: (view: ViewKey) => void }) {
-  const [message, setMessage] = useState("")
-  const [sent, setSent] = useState(false)
-  return <section className="panel ai-panel"><div className="panel-heading"><div className="ai-title"><div className="ai-avatar"><MessageCircle size={18} /></div><div><h2>AI Receptionist</h2><p>Natural language patient assistance</p></div></div><StatusBadge tone="green"><span className="live-dot" /> Online</StatusBadge></div><div className="chat-window"><div className="chat-message assistant">Hello! Welcome to MediFront AI Hospital. How can I help you today?</div><div className="chat-message patient">I have an appointment with Dr. Sharma at 11 AM.</div><div className="chat-message assistant">I found your appointment in Cardiology at 11:00 AM. Would you like to check in?</div>{sent && <div className="chat-message patient">{message}</div>}</div><div className="chat-actions"><button className="button button-soft" onClick={() => onNavigate("Patient Check-In")}>Check in</button><button className="button button-outline">Change appointment</button><button className="button button-outline" onClick={() => onNavigate("Appointments")}>View appointment</button><button className="button button-outline" onClick={() => setSent(true)}>Talk to staff</button></div><div className="chat-compose"><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Type a patient request..." onKeyDown={(e) => { if (e.key === "Enter" && message.trim()) { setSent(true); setMessage("") } }} /><button className="icon-button filled" aria-label="Send message" onClick={() => { if (message.trim()) { setSent(true); setMessage("") } }}><ArrowRight size={16} /></button></div><div className="ai-metrics"><div><strong>428</strong><span>requests today</span></div><div><strong>392</strong><span>resolved by AI</span></div><div><strong>1.8s</strong><span>avg response</span></div></div></section>
 }
 
 function GenericView({ view, onNavigate }: { view: ViewKey; onNavigate: (view: ViewKey) => void }) {
@@ -155,5 +221,29 @@ export default function MediFrontDashboard({
   const isKiosk = activeView === "Kiosk"
   const filteredNav = useMemo(() => navGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.label.toLowerCase().includes(search.toLowerCase())) })).filter((group) => group.items.length), [search])
   if (isKiosk) return <KioskView onNavigate={nav} />
-  return <div className="app-shell"><aside className={`sidebar ${mobileNav ? "open" : ""}`}><div className="brand"><div className="brand-mark"><Hospital size={19} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>Hospital operations</small></div><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div><div className="sidebar-search"><Search size={15} /><input placeholder="Search menu" value={search} onChange={(e) => setSearch(e.target.value)} /></div><nav>{filteredNav.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.items.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${activeView === label ? "active" : ""}`} onClick={() => nav(label)}><Icon size={17} /><span>{label}</span>{label === "Alerts" && <span className="nav-count">3</span>}</button>)}</div>)}<div className="nav-group"><p>System</p><button className={`nav-item ${activeView === "Settings" ? "active" : ""}`} onClick={() => nav("Settings")}><Settings size={17} /><span>Settings</span></button><button className="nav-item" onClick={() => nav("Kiosk")}><LayoutDashboard size={17} /><span>Open kiosk mode</span></button></div></nav><div className="sidebar-bottom"><div className="system-status"><span className="live-dot" /><div><strong>Systems operational</strong><span>All services healthy</span></div></div><div className="profile"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div></div></div></aside><div className={`sidebar-overlay ${mobileNav ? "show" : ""}`} onClick={() => setMobileNav(false)} /><main className="main"><header className="topbar"><div className="topbar-left"><button className="menu-button icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="crumb"><span>MediCare City Hospital</span><ArrowRight size={13} /><strong>{activeView}</strong></div></div><div className="topbar-actions"><div className="global-search"><Search size={16} /><input placeholder="Search patients, appointments..." /></div><button className="language-button"><Languages size={16} /> EN <ChevronDown size={13} /></button><button className="icon-button notification" aria-label="Notifications"><Bell size={18} /><span>3</span></button><div className="profile-menu"><button className="top-profile" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}><div className="avatar small">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div><ChevronDown size={15} /></button>{profileMenuOpen && <div className="profile-popover" role="menu"><div className="profile-menu-label">Signed in as {roleTitle}</div>{userEmail && <div style={{ padding: "0 9px 6px", fontSize: "10px", color: "#8b9aaa", wordBreak: "break-all" }}>{userEmail}</div>}<button className="profile-menu-item" role="menuitem" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />} {theme === "light" ? "Dark mode" : "Light mode"}</button><div className="profile-menu-divider" /><LogoutButton /></div>}</div></div></header><div className="main-content">{activeView === "Dashboard" ? <DashboardView onNavigate={nav} role={role} /> : activeView === "Appointments" && role ? <AppointmentManagement role={role} /> : <GenericView view={activeView} onNavigate={nav} />}</div><div className="mobile-bottom-nav">{[{ label: "Dashboard", icon: LayoutDashboard }, { label: "Appointments", icon: CalendarDays }, { label: "Alerts", icon: AlertTriangle }, { label: "Kiosk", icon: Hospital }].map(({ label, icon: Icon }) => <button key={label} className={activeView === label ? "active" : ""} onClick={() => nav(label as ViewKey)}><Icon size={18} /><span>{label}</span></button>)}</div></main></div>
+  return <div className="app-shell"><aside className={`sidebar ${mobileNav ? "open" : ""}`}><div className="brand"><div className="brand-mark"><Hospital size={19} /></div><div><strong>MEDIFRONT <span>AI</span></strong><small>Hospital operations</small></div><button className="mobile-close icon-button" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X size={18} /></button></div><div className="sidebar-search"><Search size={15} /><input placeholder="Search menu" value={search} onChange={(e) => setSearch(e.target.value)} /></div><nav>{filteredNav.map((group) => <div className="nav-group" key={group.label}><p>{group.label}</p>{group.items.map(({ label, icon: Icon }) => <button key={label} className={`nav-item ${activeView === label ? "active" : ""}`} onClick={() => nav(label)}><Icon size={17} /><span>{label}</span>{label === "Alerts" && <span className="nav-count">3</span>}</button>)}</div>)}<div className="nav-group"><p>System</p><button className={`nav-item ${activeView === "Settings" ? "active" : ""}`} onClick={() => nav("Settings")}><Settings size={17} /><span>Settings</span></button><button className="nav-item" onClick={() => nav("Kiosk")}><LayoutDashboard size={17} /><span>Open kiosk mode</span></button></div></nav><div className="sidebar-bottom"><div className="system-status"><span className="live-dot" /><div><strong>Systems operational</strong><span>All services healthy</span></div></div><div className="profile"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div></div></div></aside><div className={`sidebar-overlay ${mobileNav ? "show" : ""}`} onClick={() => setMobileNav(false)} /><main className="main"><header className="topbar"><div className="topbar-left"><button className="menu-button icon-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu size={20} /></button><div className="crumb"><span>MediCare City Hospital</span><ArrowRight size={13} /><strong>{activeView}</strong></div></div><div className="topbar-actions"><div className="global-search"><Search size={16} /><input placeholder="Search patients, appointments..." /></div><button className="language-button"><Languages size={16} /> EN <ChevronDown size={13} /></button><button className="icon-button notification" aria-label="Notifications"><Bell size={18} /><span>3</span></button><div className="profile-menu"><button className="top-profile" aria-expanded={profileMenuOpen} aria-haspopup="menu" onClick={() => setProfileMenuOpen((open) => !open)}><div className="avatar small">{initials}</div><div><strong>{displayName}</strong><span>{roleTitle}</span></div><ChevronDown size={15} /></button>{profileMenuOpen && <div className="profile-popover" role="menu"><div className="profile-menu-label">Signed in as {roleTitle}</div>{userEmail && <div style={{ padding: "0 9px 6px", fontSize: "10px", color: "#8b9aaa", wordBreak: "break-all" }}>{userEmail}</div>}<button className="profile-menu-item" role="menuitem" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />} {theme === "light" ? "Dark mode" : "Light mode"}</button><div className="profile-menu-divider" /><LogoutButton /></div>}</div></div></header><div className="main-content">
+  {activeView === "Dashboard" ? (
+    <DashboardView onNavigate={nav} role={role} />
+  ) : activeView === "AI Receptionist" ? (
+    <>
+      <PageHeader
+        title="AI Receptionist & Clinical Triage"
+        eyebrow="Powered by Google Gemini 1.5 Flash"
+        action={
+          <button className="button button-outline" onClick={() => nav("Dashboard")}>
+            Back to Dashboard <ArrowRight size={15} />
+          </button>
+        }
+      />
+      <p className="page-subtitle">
+        Conversational clinical triage and patient routing powered by Google Gemini. Enter patient symptoms for immediate priority classification.
+      </p>
+      <AiTriagePanel onNavigate={nav} fullPage={true} />
+    </>
+  ) : activeView === "Appointments" && role ? (
+    <AppointmentManagement role={role} />
+  ) : (
+    <GenericView view={activeView} onNavigate={nav} />
+  )}
+</div><div className="mobile-bottom-nav">{[{ label: "Dashboard", icon: LayoutDashboard }, { label: "Appointments", icon: CalendarDays }, { label: "Alerts", icon: AlertTriangle }, { label: "Kiosk", icon: Hospital }].map(({ label, icon: Icon }) => <button key={label} className={activeView === label ? "active" : ""} onClick={() => nav(label as ViewKey)}><Icon size={18} /><span>{label}</span></button>)}</div></main></div>
 }

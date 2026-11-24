@@ -124,6 +124,61 @@
 - **Frontend TypeScript Check**: 0 errors.
 - **Frontend Production Build**: All 15 routes generated successfully.
 
-### Overall Project Status: COMPLETE
-- All phases verified, tested, documented, and ready for deployment.
-- Frontend and backend development is frozen for the subsequent Computer Vision & ML implementation phase.
+### Overall Project Status: IN PROGRESS (AI Triage & Live Statistics Integrated)
+- All foundational phases verified, tested, and documented.
+- Live database statistics and Gemini AI symptom triage integrated into front desk operations.
+
+---
+
+## Phase 5: Dynamic Database Statistics & Gemini AI Clinical Triage Integration
+
+### Completed Features
+1. **Dynamic Database KPIs Integration**:
+   - Replaced static, hardcoded numbers in `frontend/components/medifront-dashboard.tsx` with dynamic state-backed KPIs querying Neon PostgreSQL via `getStats()`.
+   - Populated "Patients in system", "Active Doctors", and "Total Appointments" with live database records.
+   - Preserved clear environment transparency notices distinguishing live Neon records from simulated sensor queue metrics.
+   - Added graceful error handling and retry mechanism for database statistics.
+2. **Gemini AI Clinical Triage System**:
+   - Backend `POST /api/v1/triage` endpoint connects to Google Gemini 1.5 Flash using structured JSON generation.
+   - Classifies free-text patient symptoms into three clinical urgency levels: `emergency`, `opd`, or `routine`.
+   - Returns structured clinical assessment rationale notes and routing recommendations.
+3. **Responsive Frontend AI Triage Interface (`AiTriagePanel`)**:
+   - Created `frontend/components/triage/ai-triage-panel.tsx`.
+   - Responsive symptom text area with keyboard shortcuts (`Ctrl+Enter` to submit).
+   - Quick sample symptom presets for rapid front-desk testing (Emergency chest pain, OPD high fever, Routine cold).
+   - Real-time animated loading state (`LoaderCircle`) during Gemini inference.
+   - Error handling with user-friendly error banners and retry action.
+   - Priority badges with distinct visual styling (`status-red`, `status-amber`, `status-green`).
+   - Contextual routing actions (e.g., "Route to Emergency Bay" vs "Schedule OPD Appointment").
+   - Recent evaluation session history.
+4. **Clinical Safety & Legal Compliance Notice**:
+   - Prominently incorporated mandatory clinical disclaimer communicating that AI triage provides front-desk routing assistance only and is not a substitute for professional medical assessment, diagnosis, or clinical judgment.
+5. **Full-Page & Dashboard Integration**:
+   - Embedded triage widget directly on the main dashboard (`DashboardView`).
+   - Integrated full-page clinical triage workspace when navigating to "AI Receptionist".
+
+### Files Modified & Created
+- `frontend/lib/api/fastapi.ts` (Modified): Added `TriageResponse` interface, `getStats()`, and `postTriage()` helper functions.
+- `frontend/components/medifront-dashboard.tsx` (Modified): Replaced static KPIs with live Neon statistics; integrated `AiTriagePanel` into dashboard and AI Receptionist views.
+- `frontend/components/triage/ai-triage-panel.tsx` (Created): Interactive Gemini triage UI with presets, loading indicators, error handling, and medical disclaimers.
+- `backend/app/services/triage.py` (Modified): Configured Gemini 1.5 Flash REST API with JSON structured schema output.
+- `backend/app/api/routes.py` (Modified): Registered `/stats` and `/triage` routers with core configuration imports.
+- `backend/requirements.txt` (Modified): Added `httpx>=0.27.0`.
+- `frontend/package.json` (Modified): Added `test` script running automated verification suite.
+- `frontend/test/triage-and-stats.test.ts` (Created): Unit and integration verification tests.
+
+### Verification & Test Results
+- **TypeScript Typecheck**:
+  ```powershell
+  cd frontend; pnpm exec tsc --noEmit
+  ```
+  **Result**: Clean pass (0 errors).
+- **Triage & Stats Verification Suite**:
+  ```powershell
+  cd frontend; pnpm test
+  ```
+  **Result**: 4 tests executed, all 4 passed successfully:
+  - ✓ Test 1: StatsResponse schema & KPI dynamic values passed.
+  - ✓ Test 2: TriageResponse priority levels contract passed.
+  - ✓ Test 3: AiTriagePanel safety disclaimers & UI elements verified.
+  - ✓ Test 4: Dashboard dynamic KPIs & Triage integration verified.
