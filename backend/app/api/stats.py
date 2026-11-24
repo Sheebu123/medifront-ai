@@ -13,12 +13,12 @@ from app.db.session import get_db_session
 from app.schemas.stats import StatsResponse
 from app.services.stats import get_stats
 
-router = APIRouter(prefix="/stats", tags=["statistics"])
+router = APIRouter(prefix="/api/v1/stats", tags=["statistics"])
 
 @router.get("", response_model=StatsResponse)
 async def stats(
+    _: object = Depends(get_current_profile),
     session: AsyncSession = Depends(get_db_session),
-    _: object = Depends(get_current_profile),  # enforce auth
 ) -> StatsResponse:
     """Return system‑wide statistics.
     """

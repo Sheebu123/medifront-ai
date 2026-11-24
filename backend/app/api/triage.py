@@ -5,20 +5,17 @@ service and returns a structured ``TriageResponse``.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_profile
-from app.db.session import get_db_session
 from app.schemas.triage import TriageRequest, TriageResponse
 from app.services.triage import _call_gemini
 
-router = APIRouter(prefix="/triage", tags=["ai", "triage"])
+router = APIRouter(prefix="/api/v1/triage", tags=["ai", "triage"])
 
 @router.post("", response_model=TriageResponse)
 async def triage(
     payload: TriageRequest,
-    session: AsyncSession = Depends(get_db_session),
-    _: object = Depends(get_current_profile),  # require auth
+    _: object = Depends(get_current_profile),  # require authenticated profile
 ) -> TriageResponse:
     """Run Gemini triage and return the parsed response."""
     try:

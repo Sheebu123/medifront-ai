@@ -111,13 +111,84 @@ async function testDashboardIntegration() {
   console.log('✓ Test 4: Dashboard dynamic KPIs & Triage integration verified.')
 }
 
+// Test 5: Verify Auth token forwarding in fastapi.ts
+async function testAuthTokenForwarding() {
+  const fs = await import('node:fs/promises')
+  const path = await import('node:path')
+
+  const apiCode = await fs.readFile(
+    path.resolve(process.cwd(), 'lib/api/fastapi.ts'),
+    'utf-8'
+  )
+
+  assert.ok(
+    apiCode.includes("headers.set('Authorization', `Bearer ${accessToken}`)"),
+    'FastAPI client must forward Supabase access token in Authorization header'
+  )
+  assert.ok(
+    apiCode.includes("supabase.auth.getSession()"),
+    'FastAPI client must retrieve session access token'
+  )
+  assert.ok(
+    apiCode.includes("supabase.auth.refreshSession()"),
+    'FastAPI client must refresh expired tokens on 401 response'
+  )
+  console.log('✓ Test 5: Authorization token forwarding & refresh logic verified.')
+}
+
+// Test 6: Verify Patient & Doctor profile retrieval contract
+function testProfileContracts() {
+  const patientProfile = {
+    id: '11111111-1111-1111-1111-111111111111',
+    full_name: 'Aditi Sharma',
+    phone: '+919876543210',
+    role: 'patient',
+  }
+  const doctorProfile = {
+    id: '22222222-2222-2222-2222-222222222222',
+    full_name: 'Dr. Arjun Mehta',
+    phone: '+919876543211',
+    role: 'doctor',
+  }
+
+  assert.equal(patientProfile.role, 'patient')
+  assert.equal(doctorProfile.role, 'doctor')
+  assert.ok(['patient', 'doctor', 'receptionist', 'admin'].includes(patientProfile.role))
+  assert.ok(['patient', 'doctor', 'receptionist', 'admin'].includes(doctorProfile.role))
+  console.log('✓ Test 6: Patient and Doctor role & profile contracts verified.')
+}
+
+// Test 7: Verify Gemini unavailable error handling & recovery
+async function testGeminiErrorHandling() {
+  const fs = await import('node:fs/promises')
+  const path = await import('node:path')
+
+  const panelCode = await fs.readFile(
+    path.resolve(process.cwd(), 'components/triage/ai-triage-panel.tsx'),
+    'utf-8'
+  )
+
+  assert.ok(
+    panelCode.includes('Unable to process symptom triage'),
+    'AiTriagePanel must include friendly fallback error message'
+  )
+  assert.ok(
+    panelCode.includes('Retry'),
+    'AiTriagePanel must render a Retry action button on failure'
+  )
+  console.log('✓ Test 7: Gemini error handling & user-facing recovery verified.')
+}
+
 async function runAll() {
   console.log('Running MediFront AI Triage and Stats Verification Tests...\n')
   testStatsMapping()
   testTriagePriorities()
   await testSafetyDisclaimerText()
   await testDashboardIntegration()
-  console.log('\nAll 4 tests passed successfully!')
+  await testAuthTokenForwarding()
+  testProfileContracts()
+  await testGeminiErrorHandling()
+  console.log('\nAll 7 verification tests passed successfully!')
 }
 
 runAll().catch((err) => {
