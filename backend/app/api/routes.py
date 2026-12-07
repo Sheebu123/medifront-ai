@@ -7,6 +7,7 @@ from app.api.auth import router as auth_router
 from app.api.doctors import router as doctors_router
 from app.api.stats import router as stats_router
 from app.api.triage import router as triage_router
+from app.api.vision import router as vision_router
 from app.core.config import API_VERSION, APP_TITLE
 
 router = APIRouter()
@@ -15,6 +16,7 @@ router.include_router(appointments_router)
 router.include_router(doctors_router)
 router.include_router(stats_router)
 router.include_router(triage_router)
+router.include_router(vision_router)
 
 
 @router.get("/", tags=["general"])

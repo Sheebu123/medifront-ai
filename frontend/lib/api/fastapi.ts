@@ -169,3 +169,52 @@ export function postTriage(symptoms: string): Promise<TriageResponse> {
 export function getDoctors(): Promise<Doctor[]> {
   return request<Doctor[]>('/doctors', { method: 'GET' })
 }
+
+export interface VisionDetection {
+  label: string;
+  confidence: number;
+  box_xyxy: [number, number, number, number];
+}
+
+export interface VisionStatusResponse {
+  running: boolean;
+  camera_index: number;
+  person_count: number;
+  detections: VisionDetection[];
+  error?: string | null;
+}
+
+export interface VisionFrameResponse extends VisionStatusResponse {
+  frame_base64?: string | null;
+}
+
+export interface VisionImageResponse {
+  person_count: number;
+  detections: VisionDetection[];
+  annotated_image_base64: string;
+}
+
+export function getVisionStatus(): Promise<VisionStatusResponse> {
+  return request<VisionStatusResponse>('/vision/status', { method: 'GET' })
+}
+
+export function startVisionCamera(cameraIndex = 0): Promise<VisionStatusResponse> {
+  return request<VisionStatusResponse>(`/vision/start?camera_index=${cameraIndex}`, {
+    method: 'POST',
+  })
+}
+
+export function stopVisionCamera(): Promise<VisionStatusResponse> {
+  return request<VisionStatusResponse>('/vision/stop', { method: 'POST' })
+}
+
+export function getVisionFrame(): Promise<VisionFrameResponse> {
+  return request<VisionFrameResponse>('/vision/frame', { method: 'GET' })
+}
+
+export function detectVisionImage(imageBase64: string): Promise<VisionImageResponse> {
+  return request<VisionImageResponse>('/vision/detect-image', {
+    method: 'POST',
+    body: JSON.stringify({ image_base64: imageBase64 }),
+  })
+}

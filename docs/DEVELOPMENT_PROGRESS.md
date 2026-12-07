@@ -237,3 +237,23 @@
   cd frontend; pnpm build
   ```
   **Result**: Built and prerendered 15/15 static and dynamic routes.
+
+---
+
+## Phase 7: Computer Vision (YOLOv8n + OpenCV) & End-Term Integration
+
+### Completed Features
+1. **Pretrained YOLOv8n Person Detection (`backend/app/vision/person_detector.py`)**:
+   - Thread-safe lazy loading of pretrained `yolov8n.pt` (excluded from Git via `.gitignore`).
+   - Added `detect_persons()` and `annotate_frame()` for lightweight in-memory bounding box rendering (`person` class only, no face recognition).
+2. **OpenCV Webcam Manager & Vision API (`backend/app/vision/camera_manager.py`, `backend/app/api/vision.py`)**:
+   - Added `GET /api/v1/vision/status`, `POST /api/v1/vision/start`, `POST /api/v1/vision/stop`, `GET /api/v1/vision/frame`, and `POST /api/v1/vision/detect-image`.
+   - Gracefully returns HTTP 503 with clear error message when no webcam is available.
+3. **Frontend Vision Monitor & Dashboard Integration (`frontend/components/vision/vision-monitor-panel.tsx`, `frontend/components/medifront-dashboard.tsx`)**:
+   - Connected the "Vision Monitor" view to `VisionMonitorPanel` with Start/Stop Camera controls, live person count, bounding-box coordinate list, unavailable-camera fallback, and single-image test upload.
+   - Wired broken/placeholder navigation and buttons across `KioskView`, `GenericView`, queue row actions, topbar notifications, and menu filter.
+
+### Verification Results
+- **Backend Test Suite**: `64 tests ran in 10.232s, OK` (including `test_person_detector.py` and `test_vision_api.py`).
+- **Frontend TypeScript Check**: `pnpm exec tsc --noEmit` passed (0 errors).
+- **Frontend Verification Suite**: `pnpm test` passed (7/7 tests).
