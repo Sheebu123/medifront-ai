@@ -49,9 +49,11 @@ async def _call_gemini(request: TriageRequest) -> TriageResponse:
         },
     }
 
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
             json=payload,
             params={"key": api_key},
         )
